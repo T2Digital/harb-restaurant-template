@@ -1,5 +1,5 @@
-import React, { Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import { CartProvider } from './CartContext';
 import Layout from './components/Layout';
@@ -33,11 +33,28 @@ const ProtectedRoute = ({ children, roles }: { children: React.ReactNode, roles?
   return <>{children}</>;
 };
 
+const SsoAdminRedirector = () => {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (loading || !user || user.role !== 'admin') return;
+    if (typeof window !== 'undefined' && (window as any).__TENANT_WANTS_ADMIN__) {
+      (window as any).__TENANT_WANTS_ADMIN__ = false;
+      const search = window.location.search || '';
+      navigate(`/admin${search}`, { replace: true });
+    }
+  }, [user, loading, navigate]);
+
+  return null;
+};
+
 export default function App() {
   return (
     <AuthProvider>
       <CartProvider>
         <BrowserRouter>
+          <SsoAdminRedirector />
           <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-yellow-500">جاري التحميل...</div>}>
             <Routes>
               <Route path="/" element={<Layout />}>

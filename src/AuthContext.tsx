@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
 import { signInWithPopup, signOut, onAuthStateChanged, signInWithEmailAndPassword, User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { resolveHarbBrandSlug } from './tenantBootstrap';
 
 interface UserProfile {
   uid: string;
@@ -20,13 +21,38 @@ interface AuthContextType {
   logout: () => Promise<void>;
 }
 
+function getVerifiedSsoAdminProfile(): UserProfile | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const slug = resolveHarbBrandSlug() || new URLSearchParams(window.location.search).get('tenant') || 'default';
+    const rawSso = (window as any).__TENANT_SSO_USER__ || JSON.parse(sessionStorage.getItem(`t2_rest_sso_${slug}`) || 'null');
+    if (rawSso && rawSso.role === 'admin') {
+      return {
+        uid: rawSso.id || `sso_admin_${slug}`,
+        email: rawSso.email || `owner@${slug}.t2.app`,
+        displayName: rawSso.name || 'مدير المطعم',
+        photoURL: null,
+        role: 'admin',
+        createdAt: new Date().toISOString(),
+      };
+    }
+  } catch {}
+  return null;
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<UserProfile | null>(() => getVerifiedSsoAdminProfile());
+  const [loading, setLoading] = useState(() => !getVerifiedSsoAdminProfile());
 
   useEffect(() => {
+    const ssoAdmin = getVerifiedSsoAdminProfile();
+    if (ssoAdmin) {
+      setUser(ssoAdmin);
+      setLoading(false);
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         try {
@@ -62,7 +88,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           handleFirestoreError(error, OperationType.GET, `users/${firebaseUser.uid}`);
         }
       } else {
-        setUser(null);
+        const activeSso = getVerifiedSsoAdminProfile();
+        setUser(activeSso || null);
       }
       setLoading(false);
     });
@@ -90,6 +117,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = async () => {
     try {
+      if (typeof window !== 'undefined') {
+        const slug = resolveHarbBrandSlug() || new URLSearchParams(window.location.search).get('tenant') || 'default';
+        (window as any).__TENANT_SSO_USER__ = null;
+        try { sessionStorage.removeItem(`t2_rest_sso_${slug}`); } catch {}
+      }
+      setUser(null);
       await signOut(auth);
     } catch (error) {
       console.error('Error signing out', error);

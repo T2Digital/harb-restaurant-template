@@ -5,15 +5,15 @@ import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 import { initTenantBootstrap } from './tenantBootstrap';
 
-initTenantBootstrap();
+initTenantBootstrap().finally(() => {
+  // Register PWA Service Worker
+  if ('serviceWorker' in navigator) {
+    registerSW({ immediate: true });
+  }
 
-// Register PWA Service Worker
-if ('serviceWorker' in navigator) {
-  registerSW({ immediate: true });
-}
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});
