@@ -19,7 +19,12 @@ const ProtectedRoute = ({ children, roles }: { children: React.ReactNode, roles?
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center text-yellow-500">جاري التحميل...</div>;
+    return (
+      <div className="min-h-screen bg-[#090d16] flex flex-col items-center justify-center gap-3 p-6" dir="rtl">
+        <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 animate-pulse" />
+        <span className="text-xs font-bold text-amber-200/90">جاري فتح منصة المطعم والطلبات...</span>
+      </div>
+    );
   }
 
   if (!user) {
@@ -55,7 +60,17 @@ export default function App() {
       <CartProvider>
         <BrowserRouter>
           <SsoAdminRedirector />
-          <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-yellow-500">جاري التحميل...</div>}>
+          <Suspense fallback={
+            <div className="min-h-screen bg-[#090d16] p-6 space-y-5" dir="rtl">
+              <div className="h-16 rounded-2xl bg-white/[0.04] border border-amber-400/15 animate-pulse" />
+              <div className="h-48 rounded-3xl bg-gradient-to-l from-amber-500/10 to-white/[0.03] border border-amber-400/15 animate-pulse" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {[0, 1, 2].map(i => (
+                  <div key={i} className="h-44 rounded-2xl bg-white/[0.04] border border-white/[0.06] animate-pulse" />
+                ))}
+              </div>
+            </div>
+          }>
             <Routes>
               <Route path="/" element={<Layout />}>
                 <Route index element={<Home />} />
