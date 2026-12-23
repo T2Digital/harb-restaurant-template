@@ -304,6 +304,31 @@ export default function Checkout() {
         console.error("addDoc error:", e);
         handleFirestoreError(e, OperationType.CREATE, 'orders');
       }
+
+      // Non-blocking sync to T2OS CRM & WhatsApp Agent
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const tenantSlug = sp.get('tenant') || (window as any).__TENANT_BRAND__?.slug || '';
+        if (tenantSlug) {
+          fetch('https://t2os.app/api/webhooks/tenant-event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: 'order_created',
+              brandId: tenantSlug,
+              tenantSlug,
+              source: 'harb_restaurant',
+              orderNumber: newOrderNumber,
+              customerName: name,
+              customerPhone: phone,
+              orderType,
+              totalAmount: finalTotal,
+              paymentMethod,
+              items: orderData.items,
+            }),
+          }).catch(() => {});
+        }
+      } catch {}
       
       // Update Customer CRM Data
       const customerRef = doc(db, 'customers', phone);
